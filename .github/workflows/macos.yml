@@ -1,0 +1,54 @@
+name: Build macOS app
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - FlipCountdown-macOS-source.zip
+      - .github/workflows/macos.yml
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack source
+        run: unzip -o FlipCountdown-macOS-source.zip -d .
+      - name: Build universal binaries
+        run: |
+          swift build --package-path MacOS --configuration release --triple arm64-apple-macosx13.0 --build-path MacOS/.build/arm64
+          swift build --package-path MacOS --configuration release --triple x86_64-apple-macosx13.0 --build-path MacOS/.build/x86_64
+      - name: Package unsigned app and DMG
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/FlipCountdown.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          ARM_BIN=$(find MacOS/.build/arm64 -path '*/release/FlipCountdown' -type f -print -quit)
+          INTEL_BIN=$(find MacOS/.build/x86_64 -path '*/release/FlipCountdown' -type f -print -quit)
+          test -n "$ARM_BIN" && test -n "$INTEL_BIN"
+          lipo -create "$ARM_BIN" "$INTEL_BIN" -output "$APP/Contents/MacOS/FlipCountdown"
+          for bundle in $(find MacOS/.build/arm64 -name '*.bundle'); do cp -R "$bundle" "$APP/Contents/Resources/"; done
+          cat > "$APP/Contents/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleExecutable</key><string>FlipCountdown</string>
+          <key>CFBundleIdentifier</key><string>com.aalok000.flipcountdown</string>
+          <key>CFBundleName</key><string>FlipCountdown</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleShortVersionString</key><string>1.0.0</string>
+          <key>LSMinimumSystemVersion</key><string>13.0</string>
+          <key>NSHighResolutionCapable</key><true/>
+          <key>LSUIElement</key><true/>
+          </dict></plist>
+          PLIST
+          printf 'APPL????' > "$APP/Contents/PkgInfo"
+          chmod +x "$APP/Contents/MacOS/FlipCountdown"
+          codesign --force --deep --sign - "$APP"
+          hdiutil create -volname FlipCountdown -srcfolder "$APP" -ov -format UDZO FlipCountdown-macOS.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FlipCountdown-macOS-universal-unsigned
+          path: FlipCountdown-macOS.dmg
+          if-no-files-found: error
