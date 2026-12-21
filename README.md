@@ -8,6 +8,10 @@ The app places one borderless WebView2 surface per selected display in the Windo
 
 This repository contains the Windows app source. Download the ready-to-run single-file installer from [GitHub Releases](https://github.com/Aalok000/FlipCountdown-App/releases/latest). The large executable is kept as a release asset rather than stored in Git history.
 
+## Windows source package
+
+The [FlipCountdown 1.0.37 source package](FlipCountdown-1.0.37-source.zip) includes the .NET 8 Windows app, bundled page assets, the 07 executable icon, third-party notices, and isolated regression tests. It includes the first-frame wallpaper gate, aspect-correct preview, WebView2 teardown guard, blur-update optimization, and desktop attachment recovery.
+
 ## Requirements
 
 - Windows 11 x64
